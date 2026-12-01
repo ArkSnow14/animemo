@@ -13,13 +13,15 @@
     },
     "android": {
       "package": "com.fabriziocardenas.animemo",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#7C3AED",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
     "web": {
       "output": "single",
@@ -39,7 +41,8 @@
         "expo-image-picker",
         {
           "cameraPermission": "Animemo usa la cámara solo para tomar tu foto de perfil.",
-          "photosPermission": "Animemo usa tus fotos solo para elegir tu foto de perfil."
+          "photosPermission": "Animemo usa tus fotos solo para elegir tu foto de perfil.",
+          "microphonePermission": false
         }
       ],
       [
@@ -58,6 +61,17 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ba32e230-c05e-44a3-bfde-ab1086adce72"
+      }
+    },
+    "owner": "arksnow"
   }
 }
