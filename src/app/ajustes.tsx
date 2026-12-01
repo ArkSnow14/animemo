@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -22,14 +22,21 @@ export default function Ajustes() {
   const insets = useSafeAreaInsets();
   const { perfil, ajustes, cambiarPerfil, cambiarAjustes, borrarTodo } = useDatos();
   const [nombre, setNombre] = useState(perfil.nombre);
+  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Guarda el nombre medio segundo después de dejar de escribir
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (nombre.trim() !== perfil.nombre) cambiarPerfil({ nombre: nombre.trim() });
-    }, 500);
-    return () => clearTimeout(t);
-  }, [nombre, perfil.nombre, cambiarPerfil]);
+  // Guarda el nombre medio segundo después de dejar de escribir.
+  // Solo se guarda cuando TÚ escribes (antes, abrir la pantalla podía guardar un nombre vacío).
+  const escribirNombre = (texto: string) => {
+    setNombre(texto);
+    if (temporizador.current) clearTimeout(temporizador.current);
+    temporizador.current = setTimeout(() => cambiarPerfil({ nombre: texto.trim() }), 500);
+  };
+  useEffect(
+    () => () => {
+      if (temporizador.current) clearTimeout(temporizador.current);
+    },
+    [],
+  );
 
   const volver = () => (router.canGoBack() ? router.back() : router.replace('/galeria'));
 
@@ -50,6 +57,7 @@ export default function Ajustes() {
 
   const borrar = async () => {
     if (await confirmar('Borrar mis datos', 'Se borran tu lista, tu galería, tu foto y tu nombre. No se puede deshacer.', 'Borrar todo', true)) {
+      if (temporizador.current) clearTimeout(temporizador.current);
       borrarTodo();
       setNombre('');
     }
@@ -63,7 +71,7 @@ export default function Ajustes() {
         <Text style={styles.etiqueta}>Tu nombre</Text>
         <TextInput
           value={nombre}
-          onChangeText={setNombre}
+          onChangeText={escribirNombre}
           placeholder="¿Cómo te llamas?"
           placeholderTextColor={c.suave}
           maxLength={24}

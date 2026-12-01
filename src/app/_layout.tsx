@@ -40,6 +40,10 @@ function Navegacion() {
     if (!cargando) SplashScreen.hideAsync();
   }, [cargando]);
 
+  // No se dibuja ninguna pantalla hasta leer lo guardado: así ninguna arranca con datos vacíos
+  // (en el teléfono lo cubre la pantalla de carga; en web, unas milésimas en blanco)
+  if (cargando) return null;
+
   return (
     <ThemeProvider value={esquema === 'dark' ? TemaOscuro : TemaClaro}>
       <StatusBar style={esquema === 'dark' ? 'light' : 'dark'} />

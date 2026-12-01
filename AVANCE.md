@@ -119,6 +119,7 @@ Al leer cada dato se revisa que tenga la forma correcta. Si algo guardado está 
   - el caso **sin internet** con Reintentar.
 - **Error encontrado y corregido:** en web, el acelerómetro decía estar disponible pero fallaba al escucharlo y tumbaba la pantalla Explorar. Ahora se detecta y la app sigue funcionando con el botón.
 - **Otro caso corregido:** si la animación se interrumpía, por ejemplo con la app en segundo plano, la pantalla *Agita y descubre* se quedaba esperando para siempre. Ahora tiene un temporizador de respaldo.
+- **Otro caso corregido:** al abrir *Ajustes* antes de terminar de leer los datos guardados, el campo de nombre arrancaba vacío y lo guardaba, así que se borraba el nombre. Ahora la app no dibuja pantallas hasta terminar de leer lo guardado, y el nombre solo se guarda cuando el usuario escribe.
 
 ## Qué falta
 
