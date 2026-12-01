@@ -121,19 +121,20 @@ Al leer cada dato se revisa que tenga la forma correcta. Si algo guardado está 
 - **Otro caso corregido:** si la animación se interrumpía, por ejemplo con la app en segundo plano, la pantalla *Agita y descubre* se quedaba esperando para siempre. Ahora tiene un temporizador de respaldo.
 - **Otro caso corregido:** al abrir *Ajustes* antes de terminar de leer los datos guardados, el campo de nombre arrancaba vacío y lo guardaba, así que se borraba el nombre. Ahora la app no dibuja pantallas hasta terminar de leer lo guardado, y el nombre solo se guarda cuando el usuario escribe.
 
-## Qué falta
+## Estado de lo que faltaba
 
-- [ ] **Probar en un teléfono real con Expo Go:**
+- [x] **Probado en un teléfono Android real con el APK de prueba** (EAS):
   - agitar en *Agita y descubre*: la explosión, la vibración y el anime al azar;
   - foto con la cámara y desde la galería, aceptando y negando el permiso;
   - notificaciones: aviso diario y aviso de episodio;
   - cerrar la app por completo, volver a abrirla y revisar que se conserven los datos;
   - modo avión.
-- [ ] Ajustar el umbral del acelerómetro (1.8 g) si en el teléfono es muy sensible o le cuesta detectar la sacudida.
-- [ ] Las descripciones vienen **en inglés**, porque AniList no tiene español. Se puede aclarar en la app o buscar una forma de traducirlas.
-- [ ] `README.md` final con descripción, capturas de cada pantalla, tecnologías y cómo ejecutarlo.
-- [ ] Generar el **APK** y subirlo a *Releases*.
-- [ ] Video demo de 2–3 min y presentación de 3–5 min.
+- [x] El umbral del acelerómetro (1.8 g) funcionó bien en el teléfono.
+- [x] **Falla encontrada en el teléfono y corregida:** al elegir *Viendo*, la ventana del episodio abría vacía y Enter no dejaba guardar. Ahora empieza en **0**: Enter guarda el episodio 0, y si escribes un número reemplaza ese 0.
+- [ ] (Mejora futura) Las descripciones vienen **en inglés**, porque AniList no tiene español. Se puede aclarar en la app o buscar una forma de traducirlas.
+- [x] `README.md` final con descripción, capturas de cada pantalla, tecnologías y cómo ejecutarlo.
+- [x] Generar el **APK** con EAS y subirlo a *Releases* (v1.0.0).
+- [ ] Video demo de 2–3 min y presentación de 3–5 min (los hace el alumno).
 
 ## Cambios respecto a la propuesta
 

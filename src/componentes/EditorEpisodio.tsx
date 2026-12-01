@@ -45,7 +45,9 @@ export function EditorEpisodio({ datos, onGuardar, onCerrar }: { datos: DatosEdi
 
 function Contenido({ datos, onGuardar, onCerrar }: { datos: DatosEditor; onGuardar: (episodio: number) => void; onCerrar: () => void }) {
   const { c } = usePaleta();
-  const [texto, setTexto] = useState(datos.inicial > 0 ? String(datos.inicial) : '');
+  // Empieza con el episodio actual (0 si es nuevo): así "Enter" de inmediato guarda 0.
+  // El texto se selecciona al abrir, por lo que escribir un número lo reemplaza.
+  const [texto, setTexto] = useState(String(datos.inicial));
   const [error, setError] = useState('');
 
   const limite = datos.total ?? datos.emitidos;
@@ -53,7 +55,8 @@ function Contenido({ datos, onGuardar, onCerrar }: { datos: DatosEditor; onGuard
 
   // No se borra nada mientras escribes (eso movía el cursor): si hay algo que no es número, se avisa al momento
   const cambiar = (t: string) => {
-    setTexto(t);
+    // "012" → "12" (pasa al escribir después del 0 inicial), pero solo si todo son dígitos
+    setTexto(/^\d+$/.test(t) ? t.replace(/^0+(?=\d)/, '') : t);
     setError(/[^\d\s]/.test(t) ? 'Solo se permiten números enteros, sin puntos ni signos.' : '');
   };
 
