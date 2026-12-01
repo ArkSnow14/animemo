@@ -1,24 +1,21 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router, useIsFocused } from 'expo-router';
+import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Boton, Cargando, Chip, Encabezado, ErrorConReintentar, Vacio } from '@/componentes/ui';
-import { useAgitar } from '@/lib/agitar';
-import { avisar } from '@/lib/avisos';
-import { ErrorApi, animeAlAzar, obtenerAnimes, temporadaEnEspanol, temporadaActual, tituloDe, type AnimeResumen, type Modo } from '@/lib/anilist';
+import { ErrorApi, obtenerAnimes, temporadaEnEspanol, temporadaActual, tituloDe, type AnimeResumen, type Modo } from '@/lib/anilist';
 import { usePaleta, type Paleta } from '@/lib/tema';
 
 type Estado = 'cargando' | 'listo' | 'error';
 
-/** Pantalla 2 · Explorar: temporada actual o top, buscador, paginación y "agita para un anime al azar". */
+/** Pantalla 2 · Explorar: temporada actual o top, buscador, paginación y acceso a "Agita y descubre". */
 export default function Explorar() {
   const { c } = usePaleta();
   const styles = getStyles(c);
   const insets = useSafeAreaInsets();
-  const enPantalla = useIsFocused();
 
   const [modo, setModo] = useState<Modo>('temporada');
   const [busqueda, setBusqueda] = useState('');
@@ -31,7 +28,6 @@ export default function Explorar() {
   const [cargandoMas, setCargandoMas] = useState(false);
   const [errorMas, setErrorMas] = useState('');
   const [refrescando, setRefrescando] = useState(false);
-  const [buscandoAzar, setBuscandoAzar] = useState(false);
 
   // Permite cancelar una petición vieja si el usuario escribe otra búsqueda o cambia de modo
   const peticion = useRef<AbortController | null>(null);
@@ -108,21 +104,6 @@ export default function Explorar() {
     return () => clearTimeout(t);
   }, [busqueda, busquedaAplicada]);
 
-  // Acelerómetro: al agitar el teléfono se abre un anime al azar
-  const sorprender = useCallback(async () => {
-    if (buscandoAzar) return;
-    setBuscandoAzar(true);
-    try {
-      const id = await animeAlAzar();
-      router.push(`/anime/${id}`);
-    } catch (e) {
-      avisar('No se pudo', e instanceof ErrorApi ? e.message : 'Intenta otra vez.');
-    } finally {
-      setBuscandoAzar(false);
-    }
-  }, [buscandoAzar]);
-  const hayAcelerometro = useAgitar(sorprender, enPantalla);
-
   const abrir = useCallback((id: number) => router.push(`/anime/${id}`), []);
   const { season, seasonYear } = temporadaActual();
   const subtitulo = busquedaAplicada
@@ -157,9 +138,9 @@ export default function Explorar() {
           <Chip texto="Temporada" activo={modo === 'temporada' && !busquedaAplicada} onPress={() => cambiarModo('temporada')} />
           <Chip texto="Top" activo={modo === 'top' && !busquedaAplicada} onPress={() => cambiarModo('top')} />
           <View style={{ flex: 1 }} />
-          <Pressable onPress={sorprender} disabled={buscandoAzar} style={({ pressed }) => [styles.azar, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-            {buscandoAzar ? <ActivityIndicator size="small" color={c.acento2} /> : <FontAwesome name="random" size={14} color={c.acento2} />}
-            <Text style={[styles.azarTexto, { color: c.acento2 }]}>{hayAcelerometro ? 'Agita o toca' : 'Sorpréndeme'}</Text>
+          {/* El acelerómetro vive en su propia pantalla para que no se active solo al navegar */}
+          <Pressable onPress={() => router.push('/agitar')} style={({ pressed }) => [styles.azar, pressed && { opacity: 0.7 }]} accessibilityRole="button">
+            <Text style={styles.azarTexto}>✦ Agita y descubre</Text>
           </Pressable>
         </View>
       </View>
@@ -226,8 +207,8 @@ const getStyles = (c: Paleta) =>
     buscador: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.tarjeta, borderWidth: 2, borderColor: c.borde, borderRadius: 999, paddingHorizontal: 16 },
     buscadorInput: { flex: 1, minWidth: 0, fontSize: 16, color: c.texto, paddingVertical: 10 },
     filtros: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    azar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
-    azarTexto: { fontSize: 13, fontWeight: 'bold' },
+    azar: { backgroundColor: '#F5B301', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
+    azarTexto: { fontSize: 13, fontWeight: 'bold', color: '#1A1530' },
     lista: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 16, gap: 10 },
     fila: { flexDirection: 'row', alignItems: 'center', backgroundColor: c.tarjeta, borderRadius: 14, padding: 8, gap: 12 },
     portada: { width: 58, height: 82, borderRadius: 8, backgroundColor: c.borde },

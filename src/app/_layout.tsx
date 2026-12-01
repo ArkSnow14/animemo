@@ -48,6 +48,7 @@ function Navegacion() {
         <Stack.Screen name="anime/[id]" />
         <Stack.Screen name="personaje/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="ajustes" />
+        <Stack.Screen name="agitar" />
       </Stack>
     </ThemeProvider>
   );
