@@ -9,7 +9,7 @@ Quien sigue varios animes a la vez pierde la cuenta del episodio en que se qued�
 
 ## 📥 Descargar
 
-- **APK para Android:** [Releases → última versión](../../releases/latest)
+- **APK para Android:** [Animemo v1.0.0](../../releases/latest) · [descarga directa](https://github.com/ArkSnow14/animemo/releases/download/v1.0.0/Animemo-v1.0.0.apk)
 - 🎥 **Video demo (2–3 min):** _[enlace pendiente](URL_DEL_VIDEO)_
 
 > Para instalar el APK, el teléfono pedirá permitir "instalar apps de origen desconocido" para el navegador o el administrador de archivos.
@@ -94,13 +94,13 @@ npx eas-cli@latest build -p android --profile apk
 
 ## Lista de revisión
 
-- [x] La app abre sin errores
+- [x] La app abre sin errores (probada en un teléfono Android real)
 - [x] Funciona sin internet sin cerrarse (muestra mensaje con Reintentar)
 - [x] Los datos locales se conservan al reabrir
 - [x] Los permisos se piden, se explica para qué son y la app funciona si se niegan
 - [x] Nombre e ícono propios
 - [ ] README con video enlazado
-- [ ] APK subido a Releases
+- [x] APK subido a Releases ([v1.0.0](../../releases/tag/v1.0.0))
 
 ## Qué mejoraría
 
