@@ -5,9 +5,10 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EditorEpisodio } from '@/componentes/EditorEpisodio';
 import { Boton, Encabezado, Vacio } from '@/componentes/ui';
 import { confirmar } from '@/lib/avisos';
-import { useDatos, type EstadoLista, type ItemLista } from '@/lib/datos';
+import { limiteEpisodios, useDatos, type EstadoLista, type ItemLista } from '@/lib/datos';
 import { usePaleta, type Paleta } from '@/lib/tema';
 
 const PESTANAS: { estado: EstadoLista; nombre: string; vacio: string }[] = [
@@ -16,13 +17,14 @@ const PESTANAS: { estado: EstadoLista; nombre: string; vacio: string }[] = [
   { estado: 'terminado', nombre: 'Terminado', vacio: 'Todavía no terminas ningún anime. ¡Ánimo!' },
 ];
 
-/** Pantalla 4 · Mi lista: progreso guardado en el teléfono, con −/+1 por episodio. */
+/** Pantalla 4 · Mi lista: progreso guardado en el teléfono, con −/+1 o escribiendo el episodio a mano. */
 export default function MiLista() {
   const { c } = usePaleta();
   const styles = getStyles(c);
   const insets = useSafeAreaInsets();
-  const { lista, cambiarEpisodio, quitarDeLista } = useDatos();
+  const { lista, cambiarEpisodio, fijarEpisodio, quitarDeLista } = useDatos();
   const [pestana, setPestana] = useState<EstadoLista>('viendo');
+  const [editando, setEditando] = useState<ItemLista | null>(null);
 
   const visibles = useMemo(() => lista.filter((a) => a.estado === pestana).sort((a, b) => b.actualizado - a.actualizado), [lista, pestana]);
   const conteo = (e: EstadoLista) => lista.filter((a) => a.estado === e).length;
@@ -63,13 +65,26 @@ export default function MiLista() {
       <FlatList
         data={visibles}
         keyExtractor={(a) => String(a.id)}
-        renderItem={({ item }) => <Fila item={item} onAbrir={abrir} onCambiar={cambiarEpisodio} onQuitar={quitar} styles={styles} c={c} />}
+        renderItem={({ item }) => <Fila item={item} onAbrir={abrir} onCambiar={cambiarEpisodio} onEditar={setEditando} onQuitar={quitar} styles={styles} c={c} />}
         contentContainerStyle={styles.lista}
         ListEmptyComponent={
           <Vacio icono="list-ul" mensaje={info.vacio}>
             {pestana === 'viendo' ? <Boton texto="Ir a Explorar" icono="compass" onPress={() => router.navigate('/explorar')} /> : null}
           </Vacio>
         }
+      />
+
+      <EditorEpisodio
+        datos={
+          editando
+            ? { titulo: editando.titulo, inicial: editando.episodio, total: editando.episodios, emitidos: editando.emitidos ?? null, textoGuardar: 'Guardar' }
+            : null
+        }
+        onCerrar={() => setEditando(null)}
+        onGuardar={(ep) => {
+          if (editando) fijarEpisodio(editando.id, ep);
+          setEditando(null);
+        }}
       />
     </View>
   );
@@ -79,6 +94,7 @@ const Fila = memo(function Fila({
   item,
   onAbrir,
   onCambiar,
+  onEditar,
   onQuitar,
   styles,
   c,
@@ -86,11 +102,14 @@ const Fila = memo(function Fila({
   item: ItemLista;
   onAbrir: (id: number) => void;
   onCambiar: (id: number, cambio: number) => void;
+  onEditar: (item: ItemLista) => void;
   onQuitar: (item: ItemLista) => void;
   styles: ReturnType<typeof getStyles>;
   c: Paleta;
 }) {
-  const progreso = item.episodios ? Math.min(1, item.episodio / item.episodios) : 0;
+  // Si no hay total (One Piece), la barra se mide contra los episodios que ya salieron
+  const limite = limiteEpisodios(item);
+  const progreso = limite ? Math.min(1, item.episodio / limite) : 0;
   return (
     <Pressable onPress={() => onAbrir(item.id)} onLongPress={() => onQuitar(item)} style={({ pressed }) => [styles.fila, pressed && { opacity: 0.8 }]}>
       <Image source={{ uri: item.portada ?? undefined }} style={styles.portada} contentFit="cover" transition={150} />
@@ -98,10 +117,14 @@ const Fila = memo(function Fila({
         <Text style={styles.titulo} numberOfLines={1}>
           {item.titulo}
         </Text>
-        <Text style={styles.ep}>
-          Ep {item.episodio} / {item.episodios ?? '?'}
-        </Text>
-        {item.episodios ? (
+        <Pressable onPress={() => onEditar(item)} hitSlop={6} style={({ pressed }) => [styles.epToque, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel={`Escribir episodio de ${item.titulo}`}>
+          <Text style={styles.ep}>
+            Ep {item.episodio} / {item.episodios ?? '?'}
+            {!item.episodios && item.emitidos ? ` (salieron ${item.emitidos})` : ''}
+          </Text>
+          <FontAwesome name="pencil" size={13} color={c.acento} />
+        </Pressable>
+        {limite ? (
           <View style={styles.barra}>
             <View style={[styles.barraLlena, { width: `${progreso * 100}%` }]} />
           </View>
@@ -135,6 +158,7 @@ const getStyles = (c: Paleta) =>
     portada: { width: 64, height: 92, borderRadius: 8, backgroundColor: c.borde },
     filaTextos: { flex: 1, gap: 4 },
     titulo: { fontSize: 16, fontWeight: 'bold', color: c.texto },
+    epToque: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
     ep: { fontSize: 14, color: c.suave },
     barra: { height: 6, borderRadius: 3, backgroundColor: c.borde, overflow: 'hidden' },
     barraLlena: { height: '100%', backgroundColor: c.acento },

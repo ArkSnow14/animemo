@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { Appearance } from 'react-native';
 
-import { tituloDe, type AnimeResumen, type PersonajeApi } from '@/lib/anilist';
+import { tituloDe, type AnimeDetalle, type AnimeResumen, type PersonajeApi } from '@/lib/anilist';
 import { esLista, esObjeto, useEstadoGuardado } from '@/lib/almacen';
 import { hoy } from '@/lib/fechas';
 
@@ -13,7 +13,8 @@ export type ItemLista = {
   id: number;
   titulo: string;
   portada: string | null;
-  episodios: number | null; // total (null si todavía no se sabe)
+  episodios: number | null; // total (null si todavía no se sabe, ej. One Piece)
+  emitidos?: number | null; // cuántos han salido (para animes en emisión sin total)
   estado: EstadoLista;
   episodio: number; // en cuál vas
   actualizado: number;
@@ -35,6 +36,15 @@ export type Roll = { dia: string; personajeId: number };
 export type Perfil = { nombre: string; foto: string | null };
 export type Tema = 'sistema' | 'claro' | 'oscuro';
 export type Ajustes = { tema: Tema; avisoDiario: boolean; rollsIlimitados: boolean };
+
+/** Episodios que ya salieron: el anterior al próximo que se va a estrenar, o el total. */
+export function episodiosEmitidos(anime: AnimeResumen | AnimeDetalle): number | null {
+  if ('nextAiringEpisode' in anime && anime.nextAiringEpisode) return anime.nextAiringEpisode.episode - 1;
+  return anime.episodes;
+}
+
+/** Máximo episodio que se puede marcar (null = no se sabe). */
+export const limiteEpisodios = (a: Pick<ItemLista, 'episodios' | 'emitidos'>) => a.episodios ?? a.emitidos ?? null;
 
 const AJUSTES_INICIALES: Ajustes = { tema: 'sistema', avisoDiario: false, rollsIlimitados: false };
 const PERFIL_INICIAL: Perfil = { nombre: '', foto: null };
@@ -64,7 +74,11 @@ type Datos = {
   roll: Roll | null;
   perfil: Perfil;
   ajustes: Ajustes;
-  agregarALista: (anime: AnimeResumen, estado: EstadoLista) => void;
+  agregarALista: (anime: AnimeResumen | AnimeDetalle, estado: EstadoLista, episodio?: number) => void;
+  /** Escribe a mano en qué episodio vas (ya validado). */
+  fijarEpisodio: (id: number, episodio: number) => void;
+  /** Actualiza total y emitidos con lo último de la API. */
+  actualizarEpisodios: (anime: AnimeDetalle) => void;
   quitarDeLista: (id: number) => void;
   cambiarEstado: (id: number, estado: EstadoLista) => void;
   cambiarEpisodio: (id: number, cambio: number) => void;
@@ -91,16 +105,19 @@ export function DatosProvider({ children }: { children: ReactNode }) {
   }, [c5, ajustes.tema]);
 
   const agregarALista = useCallback(
-    (anime: AnimeResumen, estado: EstadoLista) =>
+    (anime: AnimeResumen | AnimeDetalle, estado: EstadoLista, episodio?: number) =>
       setLista((prev) => {
-        if (prev.some((a) => a.id === anime.id)) return prev.map((a) => (a.id === anime.id ? { ...a, estado, actualizado: Date.now() } : a));
+        if (prev.some((a) => a.id === anime.id))
+          return prev.map((a) => (a.id === anime.id ? { ...a, estado, episodio: episodio ?? a.episodio, actualizado: Date.now() } : a));
+        const emitidos = episodiosEmitidos(anime);
         const nuevo: ItemLista = {
           id: anime.id,
           titulo: tituloDe(anime.title),
           portada: anime.coverImage.large,
           episodios: anime.episodes,
+          emitidos,
           estado,
-          episodio: estado === 'terminado' && anime.episodes ? anime.episodes : 0,
+          episodio: episodio ?? (estado === 'terminado' ? (anime.episodes ?? emitidos ?? 0) : 0),
           actualizado: Date.now(),
         };
         return [nuevo, ...prev];
@@ -127,7 +144,7 @@ export function DatosProvider({ children }: { children: ReactNode }) {
       setLista((prev) =>
         prev.map((a) => {
           if (a.id !== id) return a;
-          const tope = a.episodios ?? Number.MAX_SAFE_INTEGER;
+          const tope = limiteEpisodios(a) ?? Number.MAX_SAFE_INTEGER;
           const episodio = Math.min(tope, Math.max(0, a.episodio + cambio));
           // Al llegar al último episodio pasa sola a "Terminado"; si empiezas uno pendiente, pasa a "Viendo"
           const estado: EstadoLista =
@@ -135,6 +152,31 @@ export function DatosProvider({ children }: { children: ReactNode }) {
           return { ...a, episodio, estado, actualizado: Date.now() };
         }),
       ),
+    [setLista],
+  );
+
+  const fijarEpisodio = useCallback(
+    (id: number, episodio: number) =>
+      setLista((prev) =>
+        prev.map((a) => {
+          if (a.id !== id) return a;
+          // Escribirlo a mano no saca a un anime de "Pendiente" (puedes pausar One Piece en el 700).
+          // Solo pasa a "Terminado" al llegar al último, y vuelve a "Viendo" si bajas desde terminado.
+          const estado: EstadoLista = a.episodios && episodio >= a.episodios ? 'terminado' : a.estado === 'terminado' ? 'viendo' : a.estado;
+          return { ...a, episodio, estado, actualizado: Date.now() };
+        }),
+      ),
+    [setLista],
+  );
+
+  const actualizarEpisodios = useCallback(
+    (anime: AnimeDetalle) =>
+      setLista((prev) => {
+        const item = prev.find((a) => a.id === anime.id);
+        const emitidos = episodiosEmitidos(anime);
+        if (!item || (item.episodios === anime.episodes && item.emitidos === emitidos)) return prev; // sin cambios: no reescribe
+        return prev.map((a) => (a.id === anime.id ? { ...a, episodios: anime.episodes, emitidos } : a));
+      }),
     [setLista],
   );
 
@@ -188,6 +230,8 @@ export function DatosProvider({ children }: { children: ReactNode }) {
       perfil,
       ajustes,
       agregarALista,
+      fijarEpisodio,
+      actualizarEpisodios,
       quitarDeLista,
       cambiarEstado,
       cambiarEpisodio,
@@ -196,7 +240,7 @@ export function DatosProvider({ children }: { children: ReactNode }) {
       cambiarAjustes,
       borrarTodo,
     }),
-    [cargando, lista, galeria, roll, perfil, ajustes, agregarALista, quitarDeLista, cambiarEstado, cambiarEpisodio, registrarRoll, cambiarPerfil, cambiarAjustes, borrarTodo],
+    [cargando, lista, galeria, roll, perfil, ajustes, agregarALista, fijarEpisodio, actualizarEpisodios, quitarDeLista, cambiarEstado, cambiarEpisodio, registrarRoll, cambiarPerfil, cambiarAjustes, borrarTodo],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

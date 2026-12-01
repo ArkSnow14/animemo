@@ -2,9 +2,10 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EditorEpisodio, type DatosEditor } from '@/componentes/EditorEpisodio';
 import { Boton, Cargando, Chip, Encabezado, ErrorConReintentar } from '@/componentes/ui';
 import { avisar, confirmar } from '@/lib/avisos';
 import {
@@ -17,7 +18,7 @@ import {
   tituloDe,
   type AnimeDetalle,
 } from '@/lib/anilist';
-import { useDatos, type EstadoLista } from '@/lib/datos';
+import { episodiosEmitidos, limiteEpisodios, useDatos, type EstadoLista } from '@/lib/datos';
 import { dentroDe } from '@/lib/fechas';
 import { avisarEpisodio, hayAvisoDeEpisodio, pedirPermisoNotificaciones, quitarAvisoDeEpisodio } from '@/lib/notificaciones';
 import { usePaleta, type Paleta } from '@/lib/tema';
@@ -31,7 +32,9 @@ export default function DetalleAnime() {
   const { c } = usePaleta();
   const styles = getStyles(c);
   const insets = useSafeAreaInsets();
-  const { lista, agregarALista, quitarDeLista, cambiarEstado, cambiarEpisodio } = useDatos();
+  const { lista, agregarALista, quitarDeLista, cambiarEstado, cambiarEpisodio, fijarEpisodio, actualizarEpisodios } = useDatos();
+  // Ventana para escribir el episodio: al agregar (con el estado elegido) o al editar
+  const [editor, setEditor] = useState<{ estado: EstadoLista | null } | null>(null);
 
   const [anime, setAnime] = useState<AnimeDetalle | null>(null);
   const [error, setError] = useState('');
@@ -42,13 +45,16 @@ export default function DetalleAnime() {
   useEffect(() => {
     const control = new AbortController();
     obtenerAnime(idNum, control.signal)
-      .then(setAnime)
+      .then((a) => {
+        setAnime(a);
+        actualizarEpisodios(a); // si ya está en tu lista, guarda el total y los emitidos más recientes
+      })
       .catch((e) => {
         if (!control.signal.aborted) setError(e instanceof ErrorApi ? e.message : 'Ocurrió un error inesperado.');
       });
     hayAvisoDeEpisodio(idNum).then(setAviso);
     return () => control.abort();
-  }, [idNum, intento]);
+  }, [idNum, intento, actualizarEpisodios]);
 
   const reintentar = () => {
     setError('');
@@ -98,6 +104,15 @@ export default function DetalleAnime() {
     );
 
   const titulo = tituloDe(anime.title);
+  const datosEditor: DatosEditor | null = editor
+    ? {
+        titulo,
+        inicial: enLista?.episodio ?? 0,
+        total: anime.episodes,
+        emitidos: episodiosEmitidos(anime),
+        textoGuardar: editor.estado ? `Agregar a ${NOMBRES_ESTADO[editor.estado]}` : 'Guardar',
+      }
+    : null;
   const sinopsis = limpiarTexto(anime.description) || 'Este anime todavía no tiene sinopsis.';
   const datos: [string, string][] = [
     ['Calificación', anime.averageScore ? `★ ${anime.averageScore} / 100` : 'Sin calificar'],
@@ -162,10 +177,15 @@ export default function DetalleAnime() {
             </View>
             <View style={styles.episodios}>
               <Boton texto="−" tipo="secundario" onPress={() => cambiarEpisodio(idNum, -1)} style={styles.botonEp} />
-              <Text style={styles.episodioTexto}>
-                Episodio {enLista.episodio}
-                {enLista.episodios ? ` de ${enLista.episodios}` : ''}
-              </Text>
+              <Pressable onPress={() => setEditor({ estado: null })} style={({ pressed }) => [styles.episodioToque, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel="Escribir episodio">
+                <Text style={styles.episodioTexto}>
+                  Episodio {enLista.episodio}
+                  {enLista.episodios ? ` de ${enLista.episodios}` : limiteEpisodios(enLista) !== null ? ` · han salido ${limiteEpisodios(enLista)}` : ''}
+                </Text>
+                <Text style={styles.episodioAyuda}>
+                  <FontAwesome name="pencil" size={11} /> toca para escribirlo
+                </Text>
+              </Pressable>
               <Boton texto="+1" onPress={() => cambiarEpisodio(idNum, 1)} style={styles.botonEp} />
             </View>
             <Boton texto="Quitar de Mi lista" icono="trash" tipo="peligro" onPress={quitar} />
@@ -175,7 +195,7 @@ export default function DetalleAnime() {
             <Text style={styles.seccion}>Agregar a Mi lista como…</Text>
             <View style={styles.agregar}>
               {(Object.keys(NOMBRES_ESTADO) as EstadoLista[]).map((e) => (
-                <Boton key={e} texto={NOMBRES_ESTADO[e]} tipo={e === 'viendo' ? 'primario' : 'secundario'} onPress={() => agregarALista(anime, e)} style={styles.botonAgregar} />
+                <Boton key={e} texto={NOMBRES_ESTADO[e]} tipo={e === 'viendo' ? 'primario' : 'secundario'} onPress={() => (e === 'terminado' ? agregarALista(anime, e) : setEditor({ estado: e }))} style={styles.botonAgregar} />
               ))}
             </View>
           </View>
@@ -184,6 +204,16 @@ export default function DetalleAnime() {
         <Text style={styles.seccion}>Sinopsis</Text>
         <Text style={styles.sinopsis}>{sinopsis}</Text>
       </View>
+
+      <EditorEpisodio
+        datos={datosEditor}
+        onCerrar={() => setEditor(null)}
+        onGuardar={(ep) => {
+          if (editor?.estado) agregarALista(anime, editor.estado, ep);
+          else fijarEpisodio(idNum, ep);
+          setEditor(null);
+        }}
+      />
     </ScrollView>
   );
 }
@@ -212,7 +242,9 @@ const getStyles = (c: Paleta) =>
     miLista: { gap: 12, backgroundColor: c.tarjeta, borderRadius: 14, padding: 14 },
     seccion: { fontSize: 18, fontWeight: 'bold', color: c.texto },
     episodios: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    episodioTexto: { flex: 1, textAlign: 'center', fontSize: 16, color: c.texto, fontWeight: '600' },
+    episodioToque: { flex: 1, alignItems: 'center', paddingVertical: 4 },
+    episodioTexto: { textAlign: 'center', fontSize: 16, color: c.texto, fontWeight: '600' },
+    episodioAyuda: { fontSize: 11, color: c.acento, marginTop: 2 },
     botonEp: { paddingVertical: 8, paddingHorizontal: 18 },
     agregar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     botonAgregar: { paddingVertical: 8, paddingHorizontal: 16 },

@@ -49,12 +49,20 @@ npx expo start --web  # versión web para probar rápido
 ### 3. Detalle de anime
 - Muestra banner, portada, calificación, episodios, estudio, temporada, formato, estado, géneros y sinopsis. La sinopsis se limpia: se quitan spoilers y etiquetas HTML.
 - Muestra cuándo sale el próximo episodio. El botón **Avisarme** programa una notificación local para ese momento.
-- Agregar a Mi lista como *Viendo*, *Pendiente* o *Terminado*. Ya en la lista, se puede cambiar el estado, mover el episodio con −/+1 o quitar el anime.
+- Agregar a Mi lista como *Viendo*, *Pendiente* o *Terminado*. Al elegir *Viendo* o *Pendiente* se abre la ventana **"¿En qué episodio vas?"** para escribirlo con el teclado numérico.
+- Ya en la lista, se puede cambiar el estado, mover el episodio con −/+1, **tocar el número para escribirlo** o quitar el anime.
 
 ### 4. Mi lista (guardado local)
 - Tiene tres pestañas, *Viendo*, *Pendiente* y *Terminado*, cada una con su contador.
 - Cada anime muestra el episodio actual, una barra de progreso y botones −/+1.
-- Pasa solo a *Terminado* al llegar al último episodio, y a *Viendo* si empiezas uno pendiente.
+- **Episodio a mano:** al tocar "Ep X / Y ✎" se abre el teclado numérico. Así no hay que presionar +1 setecientas veces para poner One Piece en el 700. Tiene atajos *Desde 0* y *Al día*/*Último*.
+- **Validaciones del episodio:**
+  - no puede quedar vacío;
+  - solo acepta números enteros, y avisa en rojo al momento si escribes letras, puntos o signos;
+  - no puede pasar del total del anime ("Este anime solo tiene 28 episodios");
+  - en animes en emisión sin total, como One Piece, no puede pasar de los que han salido ("Hasta hoy solo han salido 1180 episodios"). Ese dato se calcula con el próximo episodio de AniList y se actualiza cada vez que abres el detalle.
+- Para los animes sin total, la barra de progreso se mide contra los episodios que han salido.
+- Pasa solo a *Terminado* al llegar al último episodio. Con +1, un anime pendiente pasa a *Viendo*. Si escribes el episodio a mano, se queda en *Pendiente*, por si pausaste un anime largo.
 - Para quitar un anime se pide confirmación.
 
 ### 5. Galería y perfil
@@ -106,6 +114,7 @@ Al leer cada dato se revisa que tenga la forma correcta. Si algo guardado está 
   - Explorar (temporada, Top, búsqueda, paginación);
   - *Agita y descubre*: explosión, tarjeta, guardar para después, ver detalle y el caso sin internet;
   - el detalle y agregar a Mi lista con +1;
+  - el episodio a mano: One Piece al 700, el error con 5000 y con letras, el campo vacío, Frieren al 30 (error) y al 12, y "Último" que la pasa a Terminado;
   - que la lista se conserva al recargar;
   - el caso **sin internet** con Reintentar.
 - **Error encontrado y corregido:** en web, el acelerómetro decía estar disponible pero fallaba al escucharlo y tumbaba la pantalla Explorar. Ahora se detecta y la app sigue funcionando con el botón.
